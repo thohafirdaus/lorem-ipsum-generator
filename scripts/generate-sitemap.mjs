@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs';
 
-const base = (process.env.SITE_URL || 'https://thohafirdaus.github.io/lorem-ipsum-generator/').replace(
+const base = (process.env.SITE_URL || 'https://apps.sanguilmu.com/lorem-ipsum-generator/').replace(
   /\/?$/,
   '/',
 );

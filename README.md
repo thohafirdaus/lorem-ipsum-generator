@@ -36,10 +36,10 @@ every build.
 ## Deployment
 
 Set `SITE_URL` to the public origin used in `sitemap.xml`, and `BASE_PATH` when
-the app is served from a subpath (for example a GitHub Pages project site):
+the app is served from a subpath (as on `apps.sanguilmu.com`):
 
 ```bash
-SITE_URL=https://thohafirdaus.github.io/lorem-ipsum-generator/ \
+SITE_URL=https://apps.sanguilmu.com/lorem-ipsum-generator/ \
 BASE_PATH=/lorem-ipsum-generator/ \
 npm run build
 ```
