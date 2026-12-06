@@ -3,71 +3,86 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { useReducedMotion, motion } from 'motion/react';
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from 'react';
+  generateText,
+  type OutputFormat,
+  type SentenceLength,
+} from './lib/lorem';
+import { getTextStats } from './lib/stats';
 import {
-  AlignLeft,
-  Check,
-  Copy,
-  FileText,
-  RefreshCw,
-  TriangleAlert,
-  Type,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { generateWords, generateSentences, generateParagraphs } from './lib/lorem';
+  COUNT_MAX,
+  COUNT_MIN,
+  loadSettings,
+  parseCountInput,
+  saveSettings,
+  type Settings,
+} from './lib/settings';
 import { copyToClipboard } from './lib/clipboard';
+import { TypeSelector } from './components/TypeSelector';
+import { SegmentedControl, type SegmentedOption } from './components/SegmentedControl';
+import { OutputPanel } from './components/OutputPanel';
+import { Toast, type ToastMessage } from './components/Toast';
 
-type GenType = 'words' | 'sentences' | 'paragraphs';
-type Toast = { kind: 'success' | 'error'; message: string };
-
-const COUNT_MIN = 1;
-const COUNT_MAX = 500;
-
-const GEN_TYPES: Array<{ id: GenType; label: string; icon: LucideIcon }> = [
-  { id: 'words', label: 'Words', icon: Type },
-  { id: 'sentences', label: 'Sentences', icon: AlignLeft },
-  { id: 'paragraphs', label: 'Paragraphs', icon: FileText },
+const FORMAT_OPTIONS: ReadonlyArray<SegmentedOption<OutputFormat>> = [
+  { value: 'plain', label: 'Plain' },
+  { value: 'html', label: 'HTML' },
+  { value: 'markdown', label: 'Markdown' },
 ];
 
-const clampCount = (raw: string): number => {
-  const parsed = Number.parseInt(raw, 10);
-  if (Number.isNaN(parsed)) return COUNT_MIN;
-  return Math.min(COUNT_MAX, Math.max(COUNT_MIN, parsed));
-};
-
-const generateText = (type: GenType, count: number): string => {
-  switch (type) {
-    case 'words':
-      return generateWords(count);
-    case 'sentences':
-      return generateSentences(count);
-    case 'paragraphs':
-    default:
-      return generateParagraphs(count);
-  }
-};
+const LENGTH_OPTIONS: ReadonlyArray<SegmentedOption<SentenceLength>> = [
+  { value: 'short', label: 'Short' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'long', label: 'Long' },
+];
 
 export default function App() {
   const prefersReducedMotion = useReducedMotion();
 
-  const [type, setType] = useState<GenType>('paragraphs');
-  const [countInput, setCountInput] = useState('3');
-  const [generatedText, setGeneratedText] = useState(() =>
-    generateText('paragraphs', 3),
-  );
-  const [generation, setGeneration] = useState(0);
-  const [toast, setToast] = useState<Toast | null>(null);
+  const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  const [countInput, setCountInput] = useState(() => String(settings.count));
+  const [nonce, setNonce] = useState(0);
+  const [cleared, setCleared] = useState(false);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showToast = useCallback((next: Toast) => {
+  const count = parseCountInput(countInput);
+
+  // Keep the persisted/URL count in sync with what is actually previewed.
+  useEffect(() => {
+    setSettings((previous) =>
+      previous.count === count ? previous : { ...previous, count },
+    );
+  }, [count]);
+
+  useEffect(() => {
+    saveSettings(settings);
+  }, [settings]);
+
+  const text = useMemo(() => {
+    if (cleared) return '';
+
+    return generateText(settings.type, count, {
+      format: settings.format,
+      sentenceLength: settings.sentenceLength,
+      startWithLorem: settings.startWithLorem,
+    });
+  }, [
+    cleared,
+    count,
+    nonce,
+    settings.format,
+    settings.sentenceLength,
+    settings.startWithLorem,
+    settings.type,
+  ]);
+
+  const stats = useMemo(() => getTextStats(text), [text]);
+
+  const showToast = useCallback((next: ToastMessage) => {
     setToast(next);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 2600);
@@ -79,47 +94,43 @@ export default function App() {
     };
   }, []);
 
+  const updateSettings = useCallback((patch: Partial<Settings>) => {
+    setSettings((previous) => ({ ...previous, ...patch }));
+    setCleared(false);
+  }, []);
+
   const handleGenerate = useCallback(() => {
-    const count = clampCount(countInput);
-    setCountInput(String(count));
-    setGeneratedText(generateText(type, count));
-    setGeneration((value) => value + 1);
-  }, [countInput, type]);
+    setCountInput(String(parseCountInput(countInput)));
+    setNonce((value) => value + 1);
+    setCleared(false);
+  }, [countInput]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        handleGenerate();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleGenerate]);
+
+  const handleCountBlur = () => {
+    setCountInput(String(parseCountInput(countInput)));
+  };
 
   const handleCopy = useCallback(async () => {
-    if (!generatedText) return;
+    if (!text) return;
 
-    const succeeded = await copyToClipboard(generatedText);
+    const succeeded = await copyToClipboard(text);
     showToast(
       succeeded
         ? { kind: 'success', message: 'Text copied to clipboard' }
         : { kind: 'error', message: 'Could not copy. Please select the text manually.' },
     );
-  }, [generatedText, showToast]);
-
-  const handleCountBlur = () => {
-    setCountInput(String(clampCount(countInput)));
-  };
-
-  const handleTypeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
-    const backward = event.key === 'ArrowUp' || event.key === 'ArrowLeft';
-    if (!forward && !backward && event.key !== 'Home' && event.key !== 'End') return;
-
-    event.preventDefault();
-    const currentIndex = GEN_TYPES.findIndex((item) => item.id === type);
-    let nextIndex = currentIndex;
-
-    if (forward) nextIndex = (currentIndex + 1) % GEN_TYPES.length;
-    if (backward) nextIndex = (currentIndex - 1 + GEN_TYPES.length) % GEN_TYPES.length;
-    if (event.key === 'Home') nextIndex = 0;
-    if (event.key === 'End') nextIndex = GEN_TYPES.length - 1;
-
-    setType(GEN_TYPES[nextIndex].id);
-    const radioButtons =
-      event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]');
-    radioButtons[nextIndex]?.focus();
-  };
+  }, [text, showToast]);
 
   const copied = toast?.kind === 'success';
   const buttonFocus =
@@ -127,7 +138,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-canvas text-foreground font-sans p-4 md:p-8 flex flex-col items-center">
-      <motion.div
+      <motion.main
         initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-3xl"
@@ -138,44 +149,11 @@ export default function App() {
         </header>
 
         <div className="bg-surface rounded-[24px] shadow-sm border border-black/5 p-6 md:p-8 mb-8">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-            {/* Type Selector */}
-            <div className="space-y-3">
-              <span
-                id="generate-by-label"
-                className="text-[11px] uppercase tracking-wider font-semibold text-muted-foreground block"
-              >
-                Generate By
-              </span>
-              <div
-                role="radiogroup"
-                aria-labelledby="generate-by-label"
-                onKeyDown={handleTypeKeyDown}
-                className="flex flex-col gap-2"
-              >
-                {GEN_TYPES.map((item) => {
-                  const selected = type === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      tabIndex={selected ? 0 : -1}
-                      onClick={() => setType(item.id)}
-                      className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-sm ${buttonFocus} ${
-                        selected
-                          ? 'bg-foreground text-white shadow-md'
-                          : 'bg-[#f0f0f0] hover:bg-[#e5e5e5] text-[#4a4a4a]'
-                      }`}
-                    >
-                      <item.icon size={16} aria-hidden="true" />
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <TypeSelector
+              value={settings.type}
+              onChange={(type) => updateSettings({ type })}
+            />
 
             {/* Count Input */}
             <div className="space-y-3 md:col-span-2">
@@ -201,112 +179,100 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleGenerate}
+                  title="Regenerate (Ctrl/Cmd + Enter)"
                   className={`bg-foreground text-white px-6 py-3 rounded-xl hover:bg-black/90 transition-all flex items-center gap-2 shadow-md active:scale-95 ${buttonFocus}`}
                 >
                   <RefreshCw
-                    key={generation}
+                    key={nonce}
                     size={18}
                     aria-hidden="true"
-                    className={generation > 0 ? 'animate-spin-once' : undefined}
+                    className={nonce > 0 ? 'animate-spin-once' : undefined}
                   />
                   Generate
                 </button>
               </div>
               <p id="quantity-hint" className="text-[10px] text-muted-foreground italic">
-                Max {COUNT_MAX} units per generation · larger values are capped
+                Max {COUNT_MAX} units · Ctrl/⌘ + Enter to regenerate
               </p>
             </div>
           </div>
 
-          {/* Output Area */}
-          <AnimatePresence mode="wait">
-            {generatedText && (
-              <motion.div
-                key={generation}
-                initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.98 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
-                className="group overflow-hidden rounded-2xl border border-black/5 bg-[#fafafa]"
-              >
-                <div className="flex items-center justify-between gap-3 border-b border-black/5 px-4 py-2">
-                  <span className="text-[11px] uppercase tracking-wider font-semibold text-muted-foreground">
-                    Output
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    aria-label={copied ? 'Copied' : 'Copy text to clipboard'}
-                    title="Copy to clipboard"
-                    className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-all duration-300 ${buttonFocus} ${
-                      copied
-                        ? 'bg-green-500 text-white'
-                        : 'bg-white text-foreground hover:bg-[#f0f0f0] border border-black/5'
-                    }`}
-                  >
-                    {copied ? (
-                      <Check size={14} aria-hidden="true" />
-                    ) : (
-                      <Copy size={14} aria-hidden="true" />
-                    )}
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
+          {/* Options */}
+          <div className="mt-8 space-y-5 border-t border-black/5 pt-6">
+            <div className="grid gap-5 md:grid-cols-2">
+              <SegmentedControl
+                label="Output format"
+                value={settings.format}
+                options={FORMAT_OPTIONS}
+                onChange={(format) => updateSettings({ format })}
+              />
+              <SegmentedControl
+                label="Sentence length"
+                value={settings.sentenceLength}
+                options={LENGTH_OPTIONS}
+                onChange={(sentenceLength) => updateSettings({ sentenceLength })}
+                disabled={settings.type === 'words'}
+                hint={
+                  settings.type === 'words'
+                    ? 'Only used for sentences and paragraphs'
+                    : undefined
+                }
+              />
+            </div>
 
-                <div
-                  role="region"
-                  aria-label="Generated lorem ipsum text"
-                  className="max-h-[460px] min-h-[200px] overflow-y-auto p-6 scrollbar-thin"
-                >
-                  <div className="whitespace-pre-wrap break-words leading-relaxed text-[#333] font-light">
-                    {generatedText}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+            <label htmlFor="start-with-lorem" className="flex cursor-pointer select-none items-start gap-3">
+              <input
+                id="start-with-lorem"
+                type="checkbox"
+                checked={settings.startWithLorem}
+                onChange={(event) =>
+                  updateSettings({ startWithLorem: event.target.checked })
+                }
+                className="mt-0.5 h-4 w-4 shrink-0 accent-foreground"
+              />
+              <span className="text-sm leading-snug text-[#4a4a4a]">
+                Start with the classic <span className="italic">“Lorem ipsum dolor sit amet…”</span>
+                <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                  Uses the familiar opening instead of random words.
+                </span>
+              </span>
+            </label>
+          </div>
+
+          {/* Output */}
+          <div className="mt-8">
+            <OutputPanel
+              text={text}
+              type={settings.type}
+              format={settings.format}
+              stats={stats}
+              copied={copied}
+              animationKey={`${settings.type}-${settings.format}-${settings.sentenceLength}-${settings.startWithLorem}-${count}-${nonce}`}
+              reducedMotion={prefersReducedMotion}
+              onCopy={handleCopy}
+              onClear={() => setCleared(true)}
+            />
+          </div>
         </div>
+      </motion.main>
 
-        <footer className="text-center text-[11px] text-muted-foreground uppercase tracking-widest flex flex-col gap-2">
-          <span>Built for speed & utility</span>
-          <span className="normal-case tracking-normal">
-            © {new Date().getFullYear()}{' '}
-            <a
-              href="https://sanguilmu.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-foreground transition-colors underline underline-offset-2"
-            >
-              Sangu Ilmu
-            </a>
-            . All rights reserved.
-          </span>
-        </footer>
-      </motion.div>
+      <footer className="w-full max-w-3xl text-center text-[11px] text-muted-foreground uppercase tracking-widest flex flex-col gap-2">
+        <span>Built for speed & utility</span>
+        <span className="normal-case tracking-normal">
+          © {new Date().getFullYear()}{' '}
+          <a
+            href="https://sanguilmu.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-foreground transition-colors underline underline-offset-2"
+          >
+            Sangu Ilmu
+          </a>
+          . All rights reserved.
+        </span>
+      </footer>
 
-      {/* Toast */}
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-max max-w-[calc(100vw-2rem)]">
-        <AnimatePresence>
-          {toast && (
-            <motion.div
-              role="status"
-              aria-live="polite"
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-              className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-sm shadow-lg ${
-                toast.kind === 'success' ? 'bg-foreground text-white' : 'bg-red-600 text-white'
-              }`}
-            >
-              {toast.kind === 'success' ? (
-                <Check size={16} aria-hidden="true" className="text-green-400" />
-              ) : (
-                <TriangleAlert size={16} aria-hidden="true" />
-              )}
-              {toast.message}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
+      <Toast toast={toast} reducedMotion={prefersReducedMotion} />
 
       <style>{`
         .animate-spin-once {
