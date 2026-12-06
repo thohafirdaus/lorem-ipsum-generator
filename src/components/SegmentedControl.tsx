@@ -33,7 +33,7 @@ export function SegmentedControl<T extends string>({
       <legend className="text-[11px] uppercase tracking-wider font-semibold text-muted-foreground mb-3">
         {label}
       </legend>
-      <div className="flex rounded-xl bg-[#f0f0f0] p-1">
+      <div className="flex rounded-xl bg-subtle p-1">
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -42,10 +42,10 @@ export function SegmentedControl<T extends string>({
               type="button"
               aria-pressed={selected}
               onClick={() => onChange(option.value)}
-              className={`flex-1 rounded-lg px-3 py-2 text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/60 ${
+              className={`flex-1 rounded-lg px-3 py-2 text-xs font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/60 ${
                 selected
-                  ? 'bg-white text-foreground shadow-sm'
-                  : 'text-[#4a4a4a] hover:text-foreground'
+                  ? 'bg-surface text-foreground shadow-sm ring-1 ring-line'
+                  : 'text-soft hover:text-foreground'
               }`}
             >
               {option.label}

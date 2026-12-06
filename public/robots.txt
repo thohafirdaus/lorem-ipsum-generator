@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://thohafirdaus.github.io/lorem-ipsum-generator/sitemap.xml

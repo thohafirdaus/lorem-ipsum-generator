@@ -52,9 +52,9 @@ export function OutputPanel({
           initial={reducedMotion ? false : { opacity: 0, scale: 0.98 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
-          className="group overflow-hidden rounded-2xl border border-black/5 bg-[#fafafa]"
+          className="group overflow-hidden rounded-2xl border border-line bg-output"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/5 px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2.5">
             <span className="text-[11px] text-muted-foreground" title={meta.join(' · ')}>
               {meta.join(' · ')}
             </span>
@@ -63,10 +63,10 @@ export function OutputPanel({
                 type="button"
                 onClick={onCopy}
                 aria-label={copied ? 'Copied' : 'Copy text to clipboard'}
-                className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/60 ${
+                className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/60 ${
                   copied
                     ? 'border-green-500 bg-green-500 text-white'
-                    : 'border-black/5 bg-white text-foreground hover:bg-[#f0f0f0]'
+                    : 'border-line bg-surface text-foreground hover:bg-subtle'
                 }`}
               >
                 {copied ? (
@@ -79,7 +79,7 @@ export function OutputPanel({
               <button
                 type="button"
                 onClick={onClear}
-                className="flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-2 text-xs font-medium text-[#4a4a4a] transition-all duration-200 hover:border-black/5 hover:bg-[#f0f0f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/60"
+                className="flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-2 text-xs font-medium text-soft transition-all duration-200 hover:border-line hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/60"
               >
                 <X size={14} aria-hidden="true" />
                 Clear
@@ -93,10 +93,10 @@ export function OutputPanel({
             className="max-h-[460px] min-h-[200px] overflow-y-auto p-6 scrollbar-thin"
           >
             <div
-              className={`whitespace-pre-wrap break-words text-[#333] ${
+              className={`whitespace-pre-wrap break-words text-body ${
                 format === 'html'
                   ? 'font-mono text-[13px] leading-relaxed'
-                  : 'font-light text-[15px] leading-relaxed'
+                  : 'font-display text-[17px] leading-[1.8]'
               }`}
             >
               {text}

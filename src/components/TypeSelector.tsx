@@ -61,10 +61,10 @@ export function TypeSelector({ value, onChange }: TypeSelectorProps) {
               aria-checked={selected}
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(item.id)}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white ${
+              className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
                 selected
-                  ? 'bg-foreground text-white shadow-md'
-                  : 'bg-[#f0f0f0] hover:bg-[#e5e5e5] text-[#4a4a4a]'
+                  ? 'bg-foreground text-canvas shadow-md'
+                  : 'bg-subtle hover:bg-subtle-hover text-soft'
               }`}
             >
               <item.icon size={16} aria-hidden="true" />

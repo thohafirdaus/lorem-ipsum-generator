@@ -21,9 +21,12 @@ import {
   type Settings,
 } from './lib/settings';
 import { copyToClipboard } from './lib/clipboard';
+import { useTheme } from './lib/useTheme';
 import { TypeSelector } from './components/TypeSelector';
 import { SegmentedControl, type SegmentedOption } from './components/SegmentedControl';
 import { OutputPanel } from './components/OutputPanel';
+import { ThemeToggle } from './components/ThemeToggle';
+import { ActionBar } from './components/ActionBar';
 import { Toast, type ToastMessage } from './components/Toast';
 
 const FORMAT_OPTIONS: ReadonlyArray<SegmentedOption<OutputFormat>> = [
@@ -40,6 +43,7 @@ const LENGTH_OPTIONS: ReadonlyArray<SegmentedOption<SentenceLength>> = [
 
 export default function App() {
   const prefersReducedMotion = useReducedMotion();
+  const { theme, toggle: toggleTheme } = useTheme();
 
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
   const [countInput, setCountInput] = useState(() => String(settings.count));
@@ -133,22 +137,30 @@ export default function App() {
   }, [text, showToast]);
 
   const copied = toast?.kind === 'success';
-  const buttonFocus =
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black/60 focus-visible:ring-offset-2 focus-visible:ring-offset-white';
+  const ring =
+    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas';
 
   return (
-    <div className="min-h-screen bg-canvas text-foreground font-sans p-4 md:p-8 flex flex-col items-center">
+    <div className="min-h-screen bg-canvas text-foreground font-sans p-4 pb-28 md:p-8 flex flex-col items-center transition-colors duration-300">
       <motion.main
         initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="w-full max-w-3xl"
       >
-        <header className="mb-12 text-center">
-          <h1 className="text-4xl md:text-5xl font-light tracking-tight mb-2">Lorem Ipsum</h1>
-          <p className="text-muted-foreground font-light italic">Generate placeholder text instantly</p>
+        <div className="mb-6 flex justify-end">
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        </div>
+
+        <header className="mb-10 text-center md:mb-12">
+          <h1 className="font-display text-5xl md:text-6xl font-light tracking-tight mb-3">
+            Lorem Ipsum
+          </h1>
+          <p className="text-[15px] font-light text-muted-foreground">
+            Generate placeholder text instantly
+          </p>
         </header>
 
-        <div className="bg-surface rounded-[24px] shadow-sm border border-black/5 p-6 md:p-8 mb-8">
+        <div className="bg-surface rounded-[28px] shadow-card border border-line p-6 md:p-10 mb-10">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <TypeSelector
               value={settings.type}
@@ -174,13 +186,13 @@ export default function App() {
                   onChange={(event) => setCountInput(event.target.value)}
                   onBlur={handleCountBlur}
                   aria-describedby="quantity-hint"
-                  className="flex-1 min-w-0 bg-[#f0f0f0] border border-transparent rounded-xl px-4 py-3 text-lg outline-none transition-all focus:border-black/10 focus:ring-2 focus:ring-black/15"
+                  className="flex-1 min-w-0 bg-subtle border border-transparent rounded-xl px-4 py-3 text-lg text-foreground outline-none transition-all focus:border-line-strong focus:ring-2 focus:ring-foreground/20"
                 />
                 <button
                   type="button"
                   onClick={handleGenerate}
                   title="Regenerate (Ctrl/Cmd + Enter)"
-                  className={`bg-foreground text-white px-6 py-3 rounded-xl hover:bg-black/90 transition-all flex items-center gap-2 shadow-md active:scale-95 ${buttonFocus}`}
+                  className={`bg-foreground text-canvas px-6 py-3 rounded-xl hover:opacity-90 transition-all flex items-center gap-2 shadow-md active:scale-95 ${ring}`}
                 >
                   <RefreshCw
                     key={nonce}
@@ -198,7 +210,7 @@ export default function App() {
           </div>
 
           {/* Options */}
-          <div className="mt-8 space-y-5 border-t border-black/5 pt-6">
+          <div className="mt-9 space-y-5 border-t border-line pt-7">
             <div className="grid gap-5 md:grid-cols-2">
               <SegmentedControl
                 label="Output format"
@@ -230,7 +242,7 @@ export default function App() {
                 }
                 className="mt-0.5 h-4 w-4 shrink-0 accent-foreground"
               />
-              <span className="text-sm leading-snug text-[#4a4a4a]">
+              <span className="text-sm leading-snug text-soft">
                 Start with the classic <span className="italic">“Lorem ipsum dolor sit amet…”</span>
                 <span className="mt-0.5 block text-[11px] text-muted-foreground">
                   Uses the familiar opening instead of random words.
@@ -240,7 +252,7 @@ export default function App() {
           </div>
 
           {/* Output */}
-          <div className="mt-8">
+          <div className="mt-9">
             <OutputPanel
               text={text}
               type={settings.type}
@@ -254,23 +266,30 @@ export default function App() {
             />
           </div>
         </div>
+
+        <footer className="text-center text-[11px] text-muted-foreground uppercase tracking-widest flex flex-col gap-2">
+          <span>Built for speed & utility</span>
+          <span className="normal-case tracking-normal">
+            © {new Date().getFullYear()}{' '}
+            <a
+              href="https://sanguilmu.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-foreground transition-colors underline underline-offset-2"
+            >
+              Sangu Ilmu
+            </a>
+            . All rights reserved.
+          </span>
+        </footer>
       </motion.main>
 
-      <footer className="w-full max-w-3xl text-center text-[11px] text-muted-foreground uppercase tracking-widest flex flex-col gap-2">
-        <span>Built for speed & utility</span>
-        <span className="normal-case tracking-normal">
-          © {new Date().getFullYear()}{' '}
-          <a
-            href="https://sanguilmu.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-foreground transition-colors underline underline-offset-2"
-          >
-            Sangu Ilmu
-          </a>
-          . All rights reserved.
-        </span>
-      </footer>
+      <ActionBar
+        hasText={Boolean(text)}
+        copied={copied}
+        onGenerate={handleGenerate}
+        onCopy={handleCopy}
+      />
 
       <Toast toast={toast} reducedMotion={prefersReducedMotion} />
 
@@ -289,11 +308,11 @@ export default function App() {
           background: transparent;
         }
         .scrollbar-thin::-webkit-scrollbar-thumb {
-          background: #e5e5e5;
+          background: var(--color-subtle-hover);
           border-radius: 10px;
         }
         .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-          background: #d1d1d1;
+          background: var(--color-muted-foreground);
         }
       `}</style>
     </div>
